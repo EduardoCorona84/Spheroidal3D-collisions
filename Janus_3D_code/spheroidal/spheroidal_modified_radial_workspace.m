@@ -35,14 +35,14 @@ end
 if nargin < 4
     mex_opts = struct();
 end
-mex_opts = modified_laplace_get_mex_options(mex_opts);
 
 % Expand scalar geometry parameters into one entry per spheroid so the rest
 % of the file can treat everything uniformly.
 [p, u0, a, oblate, ns] = LOCAL_extract_params_info(params);
+mex_opts = modified_laplace_get_mex_options(mex_opts, p);
 
 
-cache_key = LOCAL_cache_key(p, u0, a, oblate, X_trg);
+cache_key = LOCAL_cache_key(p, u0, a, oblate, X_trg, mex_opts);
 % Reuse a previously built workspace if the geometry/target was already computed for.
 if ~isempty(radial_cache)
     match = find(strcmp({radial_cache.key}, cache_key), 1);
@@ -272,20 +272,22 @@ function [c_ang, c_rad] = LOCAL_build_c_params(lambda, a, oblate)
     end
 end
 
-function cache_key = LOCAL_cache_key(p, u0, a, oblate, X_trg)
+function cache_key = LOCAL_cache_key(p, u0, a, oblate, X_trg, mex_opts)
 % Build the persistent workspace cache key.
 %
-% This key intentionally ignores mex_opts because the cache is scoped to a
-% single run configuration and explicitly cleared by the caller between
-% operator-update cycles.
+% mex_opts must be included here because the chosen radial backend and
+% interpolation settings change the actual radial data stored in the
+% workspace. Reusing a direct workspace for an interpolated path would mask
+% backend error and invalidate accuracy checks.
     if isempty(X_trg)
         target_repr = '[]';
     else
         target_repr = mat2str(X_trg(:).', 17);
     end
 
-    cache_key = sprintf('p=%d|u0=%s|a=%s|oblate=%s|targets=%s', ...
-        p, mat2str(u0, 17), mat2str(a, 17), mat2str(double(oblate), 17), target_repr);
+    cache_key = sprintf('p=%d|u0=%s|a=%s|oblate=%s|targets=%s|mex_opts=%s', ...
+        p, mat2str(u0, 17), mat2str(a, 17), mat2str(double(oblate), 17), ...
+        target_repr, jsonencode(mex_opts));
 end
 
 function group_key = LOCAL_group_key(p, c_rad, oblate)
@@ -295,12 +297,7 @@ end
 
 function [R1, dR1, R3, dR3] = LOCAL_eval_group_radial(p, u_unique, c_rad, oblate, mex_opts)
 % Evaluate one grouped radial problem on the unique-u set.
-    n_vec = 0:p;
-    if oblate
-        [R1, R3, dR1, dR3] = obl_radial_r13_pure_imag_mex(n_vec, 'all', real(c_rad), u_unique, mex_opts);
-    else
-        [R1, R3, dR1, dR3] = pro_radial_r13_pure_imag_mex(n_vec, 'all', abs(imag(c_rad)), u_unique, mex_opts);
-    end
+    [R1, dR1, R3, dR3] = modified_laplace_eval_radial_sphwv(p, u_unique, c_rad, oblate, mex_opts);
 end
 
 function group_u_indices = LOCAL_lookup_group_u_indices(u_query, u_unique, tol)

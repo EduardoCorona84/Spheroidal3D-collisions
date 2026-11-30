@@ -29,6 +29,12 @@ if strcmp(typeMV,'SSph')
     else
         modlap_opts = struct();
     end
+    if isfield(Fparams, 'collision_eps') && (~isfield(modlap_opts, 'collision_eps') || isempty(modlap_opts.collision_eps))
+        modlap_opts.collision_eps = Fparams.collision_eps;
+    end
+    if isfield(Fparams, 'mdist') && (~isfield(modlap_opts, 'mdist') || isempty(modlap_opts.mdist))
+        modlap_opts.mdist = Fparams.mdist;
+    end
     Y = SSph_MatVec(V, L, Fparams, modlap_opts);
 elseif strcmp(typeMV, 'vectorSSph')
     error('Not implemented.');

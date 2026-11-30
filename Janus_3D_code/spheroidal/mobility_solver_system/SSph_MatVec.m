@@ -598,7 +598,7 @@ elseif ~isempty(V) && isnumeric(V)
             parnear.a = 0; 
             
             % Subtract neighbor Kernel_Eval; keep near spectral contribution
-            Y(I_nghv,:) = (Y(I_nghv,:) + Ynear) - Kernel_Eval(Xv(I_nghv,:), Xv(I_box,:), parnear) * V(I_box,:);
+            Y(I_nghv,:) = (Y(I_nghv,:) + Ynear) - SSph_ApplyNearKernel(Xv(I_nghv,:), Xv(I_box,:), parnear, V(I_box,:));
         end
     end
     end
@@ -607,7 +607,9 @@ elseif ~isempty(V) && isnumeric(V)
     if ~dense
         Nr = Nor(1:kerd:end,:);
         W = W2.';
-        Y = Y + SSph_FMM_Eval(V, W, kerd, pot, X, X, Nr);
+        fmm_iprec = 2;
+        if isfield(params,'fmm_iprec'), fmm_iprec = params.fmm_iprec; end
+        Y = Y + SSph_FMM_Eval(V, W, kerd, pot, X, X, Nr, fmm_iprec);
     end
 
     % Add jump-relation.
@@ -644,7 +646,7 @@ function Ynear = LOCAL_apply_stokes_lp_near( ...
         target_pts, target_normals, sig_x, sig_y, sig_z, source_Gmatrix, ...
         slp_backend, tsl_backend, tsl_dealiasing_flag, tsl_dealiasing_pad, ...
         pair_target_precomp_slots)
-    if nargin < 15
+    if nargin < 16
         pair_target_precomp_slots = [];
     end
 
@@ -955,7 +957,7 @@ function [row_idx, body_value] = LOCAL_build_matrixfree_stokes_body_contribution
     parnear.a = 0;
 
     row_idx = I_nghv;
-    body_value = Ynear - Kernel_Eval(Xv(I_nghv, :), Xv(I_box, :), parnear) * V(I_box, :);
+    body_value = Ynear - SSph_ApplyNearKernel(Xv(I_nghv, :), Xv(I_box, :), parnear, V(I_box, :));
 end
 
 function Vrot = LOCAL_rotate_interleaved_vectors(V, row_rotation)
@@ -1191,6 +1193,8 @@ function eval = LOCAL_eval_lmod_slp(params_i, X_eval, sigma, lambda, modlap_opts
         error('Missing lambda for SL_LMOD_3D.');
     end
 
+    modlap_opts = LOCAL_augmented_modlap_opts(params_i, modlap_opts);
+
     params_eval = copy(params_i);
     params_eval.sigma = sigma;
     params_eval.get_shc();
@@ -1209,6 +1213,8 @@ function eval = LOCAL_eval_lmod_dlp(params_i, X_eval, sigma, lambda, modlap_opts
     if isempty(lambda)
         error('Missing lambda for DL_LMOD_3D.');
     end
+
+    modlap_opts = LOCAL_augmented_modlap_opts(params_i, modlap_opts);
 
     params_eval = copy(params_i);
     params_eval.sigma = sigma;
@@ -1231,6 +1237,8 @@ function eval = LOCAL_eval_lmod_sp(params_i, X_eval, sigma, lambda, modlap_opts)
         error('Missing lambda for dSL_LMOD_3D.');
     end
 
+    modlap_opts = LOCAL_augmented_modlap_opts(params_i, modlap_opts);
+
     params_eval = copy(params_i);
     params_eval.sigma = sigma;
     params_eval.get_shc();
@@ -1249,6 +1257,8 @@ function eval = LOCAL_eval_lmod_dp(params_i, X_eval, sigma, lambda, modlap_opts)
     if isempty(lambda)
         error('Missing lambda for dDL_LMOD_3D.');
     end
+
+    modlap_opts = LOCAL_augmented_modlap_opts(params_i, modlap_opts);
 
     params_eval = copy(params_i);
     params_eval.sigma = sigma;
@@ -1271,6 +1281,18 @@ function tf = LOCAL_is_scalar_laplace_potential(pot)
         'SL_L_3D', 'dSL_L_3D', 'DL_L_3D', 'dDL_L_3D', ...
         'SL_LMOD_3D', 'dSL_LMOD_3D', 'DL_LMOD_3D', 'dDL_LMOD_3D' ...
     }));
+end
+
+function modlap_opts = LOCAL_augmented_modlap_opts(params_i, modlap_opts)
+    if nargin < 2 || isempty(modlap_opts)
+        modlap_opts = struct();
+    end
+    if ~isfield(modlap_opts, 'interp_source_u0') || isempty(modlap_opts.interp_source_u0)
+        modlap_opts.interp_source_u0 = params_i.u0;
+    end
+    if ~isfield(modlap_opts, 'interp_source_a') || isempty(modlap_opts.interp_source_a)
+        modlap_opts.interp_source_a = params_i.a;
+    end
 end
 
 function eval = LOCAL_eval_lslp(params_i, X_eval, sigma, source_Gmatrix)

@@ -5,7 +5,7 @@ end
 if nargin < 5
     radial_ws = [];
 end
-mex_opts = modified_laplace_get_mex_options(mex_opts);
+mex_opts = modified_laplace_get_mex_options(mex_opts, params.p);
 if isempty(radial_ws)
     radial_ws = spheroidal_modified_radial_workspace(params, lambda, X_trg, mex_opts);
 end

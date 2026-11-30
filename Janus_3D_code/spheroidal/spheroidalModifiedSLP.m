@@ -29,7 +29,7 @@ oblate = params.oblate;
 if nargin < 4
     mex_opts = struct();
 end
-mex_opts = modified_laplace_get_mex_options(mex_opts);
+mex_opts = modified_laplace_get_mex_options(mex_opts, p);
 
 shc = params.sigma_coefficients;
 [sp, nf, ns] = size(shc);

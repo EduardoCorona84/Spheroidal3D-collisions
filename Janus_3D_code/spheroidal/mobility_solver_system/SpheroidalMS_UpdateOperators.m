@@ -146,6 +146,10 @@ elseif strcmp(Fparams.type, 'JanusAmp')
     end
 
     spheroidal_modified_radial_workspace('clear');
+    if LOCAL_should_clear_janusamp_interp_caches(lap_params)
+        modified_laplace_build_radial_interpolant('clear');
+        modified_laplace_build_piecewise_radial_interpolant('clear');
+    end
 
     % Kernels.SLMODD = SpheroidalMS_MatVec([],[],typeMV,lap_params,ldim,0,'SL_LMOD_3D');
     Kernels.DLMODD = SpheroidalMS_MatVec([],[],typeMV,lap_params,ldim,0.5,'DL_LMOD_3D');
@@ -221,6 +225,19 @@ if i>0
 end
 
 end %% END MAIN FUNCTION
+
+function tf = LOCAL_should_clear_janusamp_interp_caches(lap_params)
+    tf = false;
+    if ~isfield(lap_params, 'sphwv_mex_opts') || isempty(lap_params.sphwv_mex_opts)
+        return;
+    end
+
+    mex_opts = lap_params.sphwv_mex_opts;
+    if isfield(mex_opts, 'clear_interp_caches_per_update') && ...
+            ~isempty(mex_opts.clear_interp_caches_per_update)
+        tf = logical(mex_opts.clear_interp_caches_per_update);
+    end
+end
 
 function vals = LOCAL_eval_boundary_label(flabel, X_body, init_dir, body_meta)
     label_arity = nargin(flabel);

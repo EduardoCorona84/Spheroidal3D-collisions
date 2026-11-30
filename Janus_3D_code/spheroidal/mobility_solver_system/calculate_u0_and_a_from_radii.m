@@ -11,7 +11,7 @@ Helper function to determine the parameters u0 and a that are associated with sp
         u0 = polar_radii ./ a;
     elseif strcmp(shape_type, 'oblate')
         a = sqrt(equ_radii.^2 - polar_radii.^2);
-        u0 = equ_radii ./ a;
+        u0 = polar_radii ./ a;
     else
         error('Invalid shape passed in: should be prolate or oblate.');
     end

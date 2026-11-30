@@ -1,4 +1,4 @@
-function Y = SSph_FMM_Eval(Q, W, kerd, pot, Xtrg, Xsrc, Nr)
+function Y = SSph_FMM_Eval(Q, W, kerd, pot, Xtrg, Xsrc, Nr, iprec)
 %{
 Wrapper function to call the external FMM library.
 Inputs
@@ -51,8 +51,10 @@ else
     ifgrad=0; 
 end
 
-% precision for FMM, roughly 3*iprec digits of acc
-iprec=2; 
+% Optional FMMLIB precision flag; retain the historical default.
+% iprec=2 requests 5e-7; 3 requests 5e-10; 4 requests 5e-13.
+if nargin<8 || isempty(iprec), iprec=2; end
+validateattributes(iprec,{'numeric'},{'scalar','integer','>=',-2,'<=',6});
 
 if kerd==1
     % Laplace particle FMM 
